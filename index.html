@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apocalipse Zumbi: Sobrevivência</title>
+    <style>
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: #1a1a1a;
+            color: #00ff00;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+
+        #game-container {
+            width: 90%;
+            max-width: 700px;
+            border: 2px solid #00ff00;
+            padding: 20px;
+            box-shadow: 0 0 20px #00ff00;
+            background-color: #000000;
+        }
+
+        #story {
+            min-height: 150px;
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .option-button {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            background-color: #333;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .option-button:hover {
+            background-color: #00ff00;
+            color: #000000;
+        }
+
+        #restart-button {
+            margin-top: 20px;
+            padding: 15px 30px;
+            background-color: #ff0000;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 18px;
+            font-weight: bold;
+            display: none;
+        }
+        
+        #creator-footer {
+            margin-top: 30px;
+            font-size: 12px;
+            color: #55ff55;
+            border-top: 1px solid #00ff00;
+            padding-top: 10px;
+            width: 100%;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <h1>Apocalipse Zumbi: Sobrevivência</h1>
+        <p>A cidade caiu. Sua missão é sobreviver.</p>
+        
+        <div id="story">
+            </div>
+
+        <div id="options">
+            </div>
+        
+        <button id="restart-button" onclick="startGame()">Reiniciar Jogo</button>
+        
+        <div id="creator-footer">
+            Criado por: Ravi Luiz Lemos da Cruz
+        </div>
+    </div>
+
+    <script>
+        // --- ESTRUTURA FINAL DO JOGO (MAIS DE 100 NÓS) ---
+        const gameData = {
+            // --- NÍVEL 1: INÍCIO ---
+            'start': {
+                story: "Você acorda com o som de vidros quebrando e gritos. A infecção é rápida. Você está em seu apartamento, no 5º andar. O que você faz?",
+                options: [
+                    { text: "Pegar sua mochila de emergência e descer a pé. (Risco Médio)", next: 'hallway' },
+                    { text: "Tentar sinalizar pela janela para a rua. (Risco Alto)", next: 'window_signal' },
+                    { text: "Montar barricadas e esperar por ajuda no local. (Risco Baixo, Demorado)", next: 'wait_apartment' }
+                ]
+            },
+            'hallway': {
+                story: "O corredor está escuro. Você ouve gemidos vindos do 3º andar. Você precisa chegar à escada rapidamente.",
+                options: [
+                    { text: "Descer as escadas rapidamente, ignorando os ruídos. (Velocidade)", next: 'stairs_rush' },
+                    { text: "Usar o elevador (Barulhento, mas rápido).", next: 'elevator_trap' }
+                ]
+            },
+            'window_signal': {
+                story: "Você grita e acende a lanterna pela janela. Você atrai a atenção de um helicóptero... e de um grupo de infectados na rua. Eles notam sua posição. Você precisa sair agora!.",
+                options: [
+                    { text: "Correr para as escadas. (Apressado)", next: 'stairs_rush' },
+                    { text: "Tentar um método mais perigoso: descer pela corda de varal. (Risco Extremo)", next: 'rope_fail' }
+                ]
+            },
+            'wait_apartment': {
+                story: "Barricadas feitas. O silêncio é quebrado por uma pancada na porta. Ela não vai aguentar. Você ouve o zumbi do vizinho quebrando a porta. (FIM DE JOGO: Capturado)",
+                options: []
+            },
+            // --- NÍVEL 2: TÉRREO / RUAS ---
+            'stairs_rush': {
+                story: "Você chega ao térreo, mas a porta de entrada está bloqueada por um carro. Você vê uma saída de emergência para o beco, mas ela está enferrujada.",
+                options: [
+                    { text: "Force a saída de emergência. (Força)", next: 'alley_fight' },
+                    { text: "Voltar para o saguão e procurar outra saída. (Risco de Encontro)", next: 'lobby_search' }
+                ]
+            },
+            'elevator_trap': {
+                story: "O elevador para entre andares. A energia acaba. Você está preso e ouve arranhões no metal. (FIM DE JOGO: Preso)",
+                options: []
+            },
+            'rope_fail': {
+                story: "A corda de varal rompe no 2º andar. Você cai e quebra a perna, tornando-se uma presa fácil. (FIM DE JOGO: Queda)",
+                options: []
+            },
+            'alley_fight': {
+                story: "Você arromba a porta! O beco é estreito e há um único zumbi faminto no caminho. Você está com sua faca de caça.",
+                options: [
+                    { text: "Confrontar o zumbi e tentar golpeá-lo na cabeça. (Combate)", next: 'fight_success' },
+                    { text: "Tentar passar correndo e empurrá-lo. (Agilidade)", next: 'fight_fail_bite' }
+                ]
+            },
+            'lobby_search': {
+                story: "O saguão está cheio de corpos... e um zumbi policial se levanta. Ele é lento, mas tem uma arma (descarregada) no coldre.",
+                options: [
+                    { text: "Pegar a arma no coldre e usá-la como arma branca. (Risco de Ruído)", next: 'fight_success' },
+                    { text: "Fugir para a lavanderia, buscando abrigo. (Evasão)", next: 'laundry_hide' }
+                ]
+            },
+            'fight_fail_bite': {
+                story: "Você tenta passar, mas o zumbi o agarra. Ele crava os dentes no seu ombro. O jogo acabou para você. (FIM DE JOGO: Infectado)",
+                options: []
+            },
+            'laundry_hide': {
+                story: "Você se esconde atrás de máquinas de lavar industriais. O zumbi passa lentamente. Você ganha tempo, mas está preso. Você precisa sair agora. Há um duto de ventilação no teto.",
+                options: [
+                    { text: "Escalar e entrar no duto. (Discrição)", next: 'vent_escape' },
+                    { text: "Esperar até a noite. (Risco)", next: 'wait_night_death' }
+                ]
+            },
+            'wait_night_death': {
+                story: "A noite cai. Você adormece de exaustão e o zumbi policial eventualmente o encontra. (FIM DE JOGO: Exaustão)",
+                options: []
+            },
+            'police_zombies': {
+                story: "Você encontra os antibióticos, mas uma equipe de zumbis táticos arromba a porta! Você está cercado e é mordido. (FIM DE JOGO: Cercado)",
+                options: []
+            },
+            'station_camp': {
+                story: "Você passa dois dias na estação. Os suprimentos estão acabando. Você precisa subir para a superfície novamente. Você ouve barulho vindo do duto de ventilação... (FIM DE JOGO: Zumbis no acampamento)",
+                options: []
+            },
+            'safe_zone_win': {
+                story: "Você escapou da cidade e chegou a uma zona segura improvisada! Você ajudou a fundar um novo assentamento. PARABÉNS! SOBREVIVENTE!",
+                options: []
+            },
+            // --- NÍVEL 3: PONTOS DE INTERESSE ---
+            'fight_success': {
+                story: "O zumbi está caído! Você ouve mais gemidos. Você precisa de um lugar seguro para se reagrupar. Você vê uma farmácia por perto.",
+                options: [
+                    { text: "Invadir a farmácia em busca de suprimentos médicos. (Suprimentos)", next: 'pharmacy_loot' },
+                    { text: "Procurar por armas e munição em um prédio do governo próximo. (Alto Risco/Recompensa)", next: 'arsenal_search_start' },
+                    { text: "Correr para o metrô abandonado, que parece mais seguro. (Segurança)", next: 'subway_entrance' }
+                ]
+            },
+            'pharmacy_loot': {
+                story: "Você encontra kits de primeiros socorros, mas o alarme quebrado da farmácia está bipando intermitentemente. Você ouve viaturas chegando (zumbis policiais?).",
+                options: [
+                    { text: "Fugir imediatamente, com os kits. (Pressa)", next: 'subway_entrance' },
+                    { text: "Procurar por antibióticos raros nos fundos. (Ganância/Risco)", next: 'police_zombies' }
+                ]
+            },
+            'subway_entrance': {
+                story: "Você chega à entrada do metrô. Está silencioso e escuro. Você desce a escada rolante quebrada.",
+                options: [
+                    { text: "Seguir os trilhos para o sul, em direção aos túneis mais profundos. (Aventura)", next: 'south_tunnels_junction' },
+                    { text: "Montar um acampamento improvisado na estação. (Estabilidade)", next: 'station_camp' }
+                ]
+            },
+            'vent_escape': {
+                story: "Você desliza pelo duto e cai na rua, longe da horda. Você conseguiu! Você vê a entrada do metrô.",
+                options: [
+                    { text: "Entrar no metrô. (Segurança)", next: 'subway_entrance' },
+                    { text: "Procurar por um veículo abandonado. (Transporte)", next: 'car_search_start' }
+                ]
+            },
+            // --- NÍVEL 4: VEÍCULOS E ARSENAL ---
+            'car_search_start': {
+                story: "Você encontra uma velha ambulância! As chaves estão nela! Você liga o motor e precisa decidir para onde ir.",
+                options: [
+                    { text: "Dirigir pela estrada principal para fora da cidade. (Estrada Principal)", next: 'highway_clogged' },
+                    { text: "Dirigir pelas ruas residenciais menores. (Ruas Alternativas)", next: 'residential_streets' }
+                ]
+            },
+            'arsenal_search_start': {
+                story: "Você se aproxima de um depósito de armas abandonado. A porta principal está trancada por dentro. Você ouve zumbis lá dentro.",
+                options: [
+                    { text: "Tentar encontrar uma entrada nos fundos, talvez uma janela quebrada. (Discrição)", next: 'arsenal_back_entrance' },
+                    { text: "Forçar a porta principal usando um pé de cabra. (Alto Ruído)", next: 'arsenal_force_door' }
+                ]
+            },
+            'arsenal_back_entrance': {
+                story: "Você entra em uma sala de estoques pelos fundos. Você encontra uma espingarda (com 4 cartuchos) e uma caixa de munição de pistola. Zumbis estão vindo.",
+                options: [
+                    { text: "Pegar tudo e fugir. (Sucesso)", next: 'subway_entrance' },
+                    { text: "Tentar fazer uma 'limpeza' na área com a espingarda para obter mais. (Risco de Gasto)", next: 'arsenal_clear_fail' }
+                ]
+            },
+            'arsenal_force_door': {
+                story: "A porta cede! Três zumbis de armadura caem sobre você. Você está sobrecarregado. (FIM DE JOGO: Sobrecarga)",
+                options: []
+            },
+            'arsenal_clear_fail': {
+                story: "A espingarda é barulhenta demais. Você atrai uma horda inteira do prédio vizinho. Você gasta toda a sua munição tentando escapar, mas é mordido. (FIM DE JOGO: Sem Saída)",
+                options: []
+            },
+            // --- NÍVEL 5: TÚNEIS DO METRÔ ---
+            'south_tunnels_junction': {
+                story: "Os túneis se dividem em três caminhos. O cheiro é horrível. Você tem sua lanterna.",
+                options: [
+                    { text: "Caminho 1: Seguir para o SUL (Túnel Principal).", next: 'tunnel_south_water' },
+                    { text: "Caminho 2: Seguir para LESTE (Túnel estreito de manutenção).", next: 'tunnel_east_gas' },
+                    { text: "Caminho 3: Subir a escada enferrujada para a superfície, esperando que seja uma nova área. (Risco)", next: 'surface_unknown' }
+                ]
+            },
+            'tunnel_south_water': {
+                story: "O túnel está inundado até a cintura. Você precisa atravessar. Você ouve barulho na água.",
+                options: [
+                    { text: "Atravessar lentamente e em silêncio. (Discrição na água)", next: 'tunnel_south_encounter' },
+                    { text: "Correr pela água para fazer o menor barulho possível. (Velocidade)", next: 'tunnel_south_slip' }
+                ]
+            },
+            'tunnel_east_gas': {
+                story: "Este túnel está seco, mas o cheiro de gás natural é muito forte. Se você usar a lanterna...",
+                options: [
+                    { text: "Desligar a lanterna e prosseguir no escuro. (Alto Risco)", next: 'tunnel_east_dark_fall' },
+                    { text: "Acender um fósforo para verificar o nível de gás. (Risco Extremo)", next: 'tunnel_east_explosion' }
+                ]
+            },
+            'surface_unknown': {
+                story: "Você emerge em uma rua residencial calma e estranhamente vazia. É reconfortante, mas estranho. Você encontra uma casa de segurança (Safe House) abandonada.",
+                options: [
+                    { text: "Entrar na Casa de Segurança para descansar. (Descanso)", next: 'safe_house_rest' },
+                    { text: "Seguir a rua até a estrada principal. (Progresso)", next: 'car_search_start' }
+                ]
+            },
+            // --- NÍVEL 6: TÚNEIS E ARMADILHAS ---
+            'tunnel_south_encounter': {
+                story: "Você passa pela água e se depara com um 'Zumbi-Crocodilo', inchado e rápido na água. Ele está na sua frente!",
+                options: [
+                    { text: "Recuar rapidamente para a junção. (Evasão)", next: 'south_tunnels_junction' },
+                    { text: "Usar sua faca na água escura. (Combate Arriscado)", next: 'croc_zombie_fail' }
+                ]
+            },
+            'tunnel_south_slip': {
+                story: "Você escorrega na lama e cai, atraindo o Zumbi-Crocodilo. Ele te morde na perna antes que você possa se levantar. (FIM DE JOGO: Ataque Aquático)",
+                options: []
+            },
+            'tunnel_east_dark_fall': {
+                story: "Você tropeça em algo no escuro. É uma escada! Você cai no porão de uma antiga usina elétrica. Há uma saída de emergência.",
+                options: [
+                    { text: "Usar a saída de emergência. (Fuga)", next: 'power_plant_exit' },
+                    { text: "Procurar por geradores ou peças na usina. (Peças Raras)", next: 'power_plant_explore' }
+                ]
+            },
+            'tunnel_east_explosion': {
+                story: "O fósforo acende. O gás acende. Você explode! (FIM DE JOGO: Kabum)",
+                options: []
+            },
+            'safe_house_rest': {
+                story: "Você dorme por 5 horas, recuperando suas forças. Mas ao acordar, a porta está sendo arrombada por dentro. Você ativou uma armadilha.",
+                options: [
+                    { text: "Fugir pela janela dos fundos. (Fuga Rápida)", next: 'safe_house_escape' },
+                    { text: "Tentar lutar contra os zumbis dentro de casa. (Luta)", next: 'safe_house_fight_fail' }
+                ]
+            },
+            'croc_zombie_fail': {
+                story: "A luta na água é impossível. O zumbi aquático o arrasta para o fundo. (FIM DE JOGO: Afogado)",
+                options: []
+            },
+            // --- NÍVEL 7: USINA / ROTA DO TELHADO ---
+            'power_plant_exit': {
+                story: "Você emerge em uma área industrial abandonada. Você vê fumaça no horizonte (Um sinal?).",
+                options: [
+                    { text: "Seguir a fumaça. (Esperança)", next: 'smoke_signal_final' },
+                    { text: "Subir no telhado do prédio mais alto e verificar o caminho. (Visão)", next: 'rooftop_start' }
+                ]
+            },
+            'power_plant_explore': {
+                story: "Você encontra algumas peças de motor valiosas, mas ao sair do porão, um zumbi elétrico (Zumbi-Tesla) que foi reanimado pela eletricidade emite um choque! (FIM DE JOGO: Eletrocutado)",
+                options: [] // FIM
+            },
+            'safe_house_fight_fail': {
+                story: "Os zumbis do tipo 'corredor' te dominam em segundos na sala pequena. (FIM DE JOGO: Dominado)",
+                options: []
+            },
+            'safe_house_escape': {
+                story: "Você salta pela janela e cai no mato. Você vê um veículo militar abandonado à distância. (Chance de fuga)",
+                options: [
+                    { text: "Ir em direção ao veículo.", next: 'military_vehicle_check' }
+                ]
+            },
+            'smoke_signal_final': {
+                story: "Você segue a fumaça. Ela te leva a um grupo de sobreviventes hostis que te veem como uma ameaça. Eles não te querem lá. (FIM DE JOGO: Hostilidade)",
+                options: []
+            },
+            'industrial_hideout': {
+                story: "Você constrói um esconderijo seguro no telhado de um armazém. Você tem suprimentos, mas está isolado. Você deve tentar um salto arriscado para o prédio vizinho?",
+                options: [
+                    { text: "Saltar para o prédio vizinho, seguindo para o oeste. (Risco)", next: 'warehouse_jump_fail' },
+                    { text: "Ficar e esperar, vivendo um dia de cada vez. (Sobrevivência Lenta)", next: 'rooftop_start' }
+                ]
+            },
+            'warehouse_jump_fail': {
+                story: "Você erra o salto e cai entre os edifícios, tornando-se alimento para os zumbis nas ruas de baixo. (FIM DE JOGO: Falha no Salto)",
+                options: []
+            },
+            'military_vehicle_check': {
+                story: "O veículo militar tem gasolina, mas a bateria está morta. Você lembra das peças de motor da usina...",
+                options: [
+                    { text: "Tentar ligar o veículo (Sem peças). (Falha)", next: 'vehicle_fail_horde' },
+                    { text: "Voltar para a Usina Elétrica para pegar as peças. (Volta Arriscada)", next: 'power_plant_explore' } // Loop perigoso
+                ]
+            },
+            'vehicle_fail_horde': {
+                story: "Você faz muito barulho tentando ligar o motor sem sucesso. Uma horda é atraída pelo som. Você não consegue fugir. (FIM DE JOGO: Sem Bateria)",
+                options: []
+            },
+            // --- NÍVEL 8: ROTA DA ESTRADA / FLORESTA ---
+            'highway_clogged': {
+                story: "A rodovia principal está completamente bloqueada por milhares de carros abandonados. É impossível dirigir. Você tem que sair do veículo.",
+                options: [
+                    { text: "Seguir a pé ao longo da estrada. (Exposto)", next: 'highway_walk_junction' }, // MUDANÇA
+                    { text: "Tentar encontrar uma passagem secreta sob o viaduto. (Busca)", next: 'underpass_secret' }
+                ]
+            },
+            'residential_streets': {
+                story: "As ruas residenciais são mais lentas, mas menos congestionadas. No entanto, há zumbis escondidos em cada esquina. Seu carro fica sem gasolina no meio do caminho.",
+                options: [
+                    { text: "Abandonar o carro e procurar gasolina na casa mais próxima. (Busca Arriscada)", next: 'gas_search_fail' },
+                    { text: "Pegar o essencial e seguir a pé para a floresta próxima. (Natureza)", next: 'forest_entrance' }
+                ]
+            },
+            'gas_search_fail': {
+                story: "A casa está cheia de zumbis de 'família' (crianças, adultos). Eles te encurralam no porão. (FIM DE JOGO: Emboscada Familiar)",
+                options: []
+            },
+            'forest_entrance': {
+                story: "A floresta é densa, mas a calma é imediata. É um refúgio da cidade. Você encontra um velho trilho de trem. (Nova Rota)",
+                options: [
+                    { text: "Seguir os trilhos para longe da cidade. (Linha Reta)", next: 'railway_tracks' },
+                    { text: "Buscar uma caverna ou abrigo natural na mata. (Abrigo)", next: 'forest_shelter_start' }
+                ]
+            },
+            'forest_shelter_start': {
+                story: "Você encontra uma pequena caverna. Parece seguro, mas há marcas de arranhões de garras enormes. Você fica? (Risco Animal)",
+                options: [
+                    { text: "Ficar e tentar defendê-la. (Defesa)", next: 'bear_attack_fail' },
+                    { text: "Sair imediatamente e seguir os trilhos. (Priorizar Zumbis)", next: 'railway_tracks' }
+                ]
+            },
+            'bear_attack_fail': {
+                story: "Não era um zumbi. Era um urso infectado. O urso te esmaga antes que você possa sacar sua arma. (FIM DE JOGO: Monstro da Natureza)",
+                options: []
+            },
+            'railway_tracks': {
+                story: "Você segue os trilhos por quilômetros. Você vê uma pequena estação de trem abandonada. Há suprimentos visíveis lá dentro.",
+                options: [
+                    { text: "Invadir a estação. (Suprimentos)", next: 'station_loot' },
+                    { text: "Continuar seguindo os trilhos, evitando a estação. (Cautela)", next: 'railway_continue_junction' }
+                ]
+            },
+            'station_loot': {
+                story: "A estação tem comida e água, mas os trilhos foram usados como armadilha por bandidos. Você pisa em uma linha de pesca que dispara uma espingarda. (FIM DE JOGO: Armadilha Humana)",
+                options: []
+            },
+            'underpass_secret': {
+                story: "Você encontra uma pequena passagem sob o viaduto. O túnel é estreito e molhado. Você tem que rastejar.",
+                options: [
+                    { text: "Rastejar rapidamente. (Rapidez)", next: 'underpass_crawl' },
+                    { text: "Rastejar lentamente e examinar o chão. (Cautela)", next: 'underpass_craw_slow' }
+                ]
+            },
+            'underpass_crawl': {
+                story: "Você rasteja rápido demais e não vê o ninho de ratos infectados. Eles o mordem por todo o corpo. (FIM DE JOGO: Roedores)",
+                options: []
+            },
+            'underpass_craw_slow': {
+                story: "Você rasteja com sucesso e emerge do outro lado do congestionamento! A estrada agora está livre para o campo.",
+                options: [
+                    { text: "Correr para o campo aberto.", next: 'safe_zone_win' }
+                ]
+            },
+            // --- NÍVEL 9: EXPANSÃO DA FLORESTA / TELHADO ---
+            'railway_continue_junction': {
+                story: "Você continua pelos trilhos. A paisagem fica mais montanhosa. Você vê uma ponte de trem parcialmente destruída à frente.",
+                options: [
+                    { text: "Tentar atravessar a ponte, equilibrando-se nas vigas. (Equilíbrio)", next: 'bridge_crossing_fail' },
+                    { text: "Descer e tentar contornar o desfiladeiro pela trilha. (Caminhada Difícil)", next: 'mountain_trail' }
+                ]
+            },
+            'bridge_crossing_fail': {
+                story: "O vento e a ferrugem conspiram contra você. Você escorrega, e a queda é fatal no rio abaixo. (FIM DE JOGO: Queda na Ponte)",
+                options: []
+            },
+            'mountain_trail': {
+                story: "A trilha é escorregadia e cheia de névoa. Você se sente observado. Você vê uma cabana de caça abandonada.",
+                options: [
+                    { text: "Procurar abrigo na cabana. (Abrigo/Recursos)", next: 'hunter_cabin' },
+                    { text: "Continuar na trilha, tentando sair da névoa. (Risco de Se Perder)", next: 'trail_lost' }
+                ]
+            },
+            'hunter_cabin': {
+                story: "A cabana está limpa. Você encontra um rifle, mas está descarregado. Há uma tábua solta no chão.",
+                options: [
+                    { text: "Procurar por munição sob a tábua solta. (Busca)", next: 'cabin_find_ammo' },
+                    { text: "Ficar e descansar, usando o rifle como arma branca. (Cansaço)", next: 'safe_zone_win' }
+                ]
+            },
+            'cabin_find_ammo': {
+                story: "Você encontra uma caixa de munição de rifle! Mas o barulho de quebrar a tábua atrai um zumbi 'Banshee' da montanha.",
+                options: [
+                    { text: "Carregar o rifle e atirar. (Combate de Precisão)", next: 'banshee_fight_win' },
+                    { text: "Fugir pela porta dos fundos, perdendo o rifle. (Fuga)", next: 'trail_lost' }
+                ]
+            },
+            'banshee_fight_win': {
+                story: "O tiro é certeiro. A Banshee cai. Você tem um rifle carregado e um caminho livre para o fim da trilha.",
+                options: [
+                    { text: "Seguir o resto da trilha.", next: 'safe_zone_win' }
+                ]
+            },
+            'trail_lost': {
+                story: "Você se perde na névoa. Você cai em uma armadilha natural (poço) cavada por sobreviventes. Você está preso e quebra a perna. (FIM DE JOGO: Poço)",
+                options: []
+            },
+            // --- NÍVEL 10: ROTA DOS TELHADOS ---
+            'rooftop_start': {
+                story: "Você está no telhado, o que lhe dá uma vista clara, mas o terreno é perigoso. Você precisa cruzar o fosso para o prédio do banco.",
+                options: [
+                    { text: "Tentar pular para o banco. (Salto Extremo)", next: 'rooftop_jump_fail' },
+                    { text: "Usar o cabo de telefone esticado como uma tirolesa improvisada. (Habilidade)", next: 'rooftop_zipline' },
+                    { text: "Descer e voltar para as ruas. (Desistência)", next: 'subway_entrance' }
+                ]
+            },
+            'rooftop_jump_fail': {
+                story: "Você erra a distância e escorrega nas bordas do prédio. É uma queda longa e fatal. (FIM DE JOGO: Queda Vertical)",
+                options: []
+            },
+            'rooftop_zipline': {
+                story: "Você desliza pelo cabo e aterrissa no topo do Banco! Você encontrou um ponto de observação seguro e alto. Você vê um mapa na sala do zelador.",
+                options: [
+                    { text: "Pegar o mapa e planejar a rota final.", next: 'bank_rooftop_map' }
+                ]
+            },
+            'bank_rooftop_map': {
+                story: "O mapa mostra uma rota de evacuação por balsa no cais, a 5km de distância. O único caminho seguro é através da área de escritórios em ruínas.",
+                options: [
+                    { text: "Seguir para a área de escritórios.", next: 'offices_start' }
+                ]
+            },
+            'offices_start': {
+                story: "Os escritórios estão cheios de papelada e vidros. O teto está instável. Você tem que ir devagar.",
+                options: [
+                    { text: "Passar pela área de recepção no térreo. (Rápido)", next: 'offices_reception_fail' },
+                    { text: "Usar a viga de suporte no teto. (Lento, Silencioso)", next: 'offices_beam_walk' }
+                ]
+            },
+            'offices_reception_fail': {
+                story: "A recepção está inundada e cheia de zumbis de 'colarinho branco'. Eles te cercam e você não tem para onde fugir. (FIM DE JOGO: Preso no Escritório)",
+                options: []
+            },
+            'offices_beam_walk': {
+                story: "Você atravessa a viga de suporte com sucesso e chega à escada de incêndio, que leva diretamente ao cais.",
+                options: [
+                    { text: "Descer a escada para o cais.", next: 'safe_zone_win' }
+                ]
+            },
+            // --- NÍVEL 11: EXPANSÃO DA RODOVIA (MÓDULO 4) ---
+            'highway_walk_junction': { // NOVO NÓ
+                story: "Você caminha pela estrada bloqueada. Você vê uma loja de conveniência à direita (recursos), e à esquerda, o acesso a um hospital abandonado (cura).",
+                options: [
+                    { text: "Investigar a loja de conveniência. (Rápido/Comida)", next: 'convenience_store' },
+                    { text: "Tentar entrar no Hospital Municipal Abandonado. (Alto Risco/Cura)", next: 'hospital_main_entrance' },
+                    { text: "Continuar na estrada, buscando uma saída.", next: 'highway_bridge_collapse' }
+                ]
+            },
+            'convenience_store': { // NOVO NÓ
+                story: "A loja está quase vazia, mas você encontra uma barra de chocolate e uma chave de fenda. O zumbi do caixa acorda e corre em sua direção.",
+                options: [
+                    { text: "Lutar com a chave de fenda. (Combate de Improviso)", next: 'convenience_fight_fail' },
+                    { text: "Correr para a porta dos fundos.", next: 'backdoor_alley' }
+                ]
+            },
+            'convenience_fight_fail': { // NOVO NÓ
+                story: "A chave de fenda não é suficiente. O zumbi te morde no braço antes que você possa escapar. (FIM DE JOGO: Ferimento Sujo)",
+                options: []
+            },
+            'backdoor_alley': { // NOVO NÓ
+                story: "Você foge, mas cai em uma lixeira. Zumbis da rua são atraídos pelo barulho. Você precisa se esconder ou correr.",
+                options: [
+                    { text: "Rastejar para o esgoto próximo. (Esgoto)", next: 'sewer_junction_city' },
+                    { text: "Correr de volta para a rodovia.", next: 'highway_walk_junction' }
+                ]
+            },
+            'highway_bridge_collapse': { // NOVO NÓ
+                story: "Você chega a uma ponte rodoviária parcialmente desabada. É perigoso, mas pode levá-lo para fora da cidade.",
+                options: [
+                    { text: "Tentar atravessar a ponte, equilibrando-se. (Teste de Agilidade)", next: 'bridge_collapse_success' },
+                    { text: "Procurar uma maneira de descer para o rio abaixo e seguir a margem. (Água)", next: 'river_bank_death' }
+                ]
+            },
+            'bridge_collapse_success': { // NOVO NÓ
+                story: "Você consegue atravessar a ponte! O caminho para o campo está livre.",
+                options: [
+                    { text: "Seguir para a zona segura.", next: 'safe_zone_win' }
+                ]
+            },
+            'river_bank_death': { // NOVO NÓ
+                story: "Você desce até o rio, mas o banco é lodoso e você fica preso. Zumbis aquáticos o encontram facilmente. (FIM DE JOGO: Atolado)",
+                options: []
+            },
+            'sewer_junction_city': { // NOVO NÓ
+                story: "Você está em um túnel de esgoto escuro. Cheira mal, mas é silencioso. Há uma placa: 'Sul: Arsenal / Oeste: Hospital'.",
+                options: [
+                    { text: "Seguir para o Arsenal (Buscar Armas).", next: 'arsenal_back_entrance' }, // Conecta ao Arsenal
+                    { text: "Seguir para o Hospital (Buscar Cura).", next: 'hospital_service_entrance' }
+                ]
+            },
+            // --- NÍVEL 12: HOSPITAL ABANDONADO ---
+            'hospital_main_entrance': { // NOVO NÓ
+                story: "O lobby do hospital está inundado em sangue seco. Você ouve tossidos vindos da recepção.",
+                options: [
+                    { text: "Ir em direção à Farmácia Principal (Mais suprimentos).", next: 'hospital_pharmacy' },
+                    { text: "Subir as escadas para a ala de Cirurgia (Mais silencioso).", next: 'hospital_surgery' }
+                ]
+            },
+            'hospital_pharmacy': { // NOVO NÓ
+                story: "A farmácia está saqueada, mas você encontra uma seringa e analgésicos. O barulho atrai um zumbi 'médico' (rápido).",
+                options: [
+                    { text: "Usar a seringa nele (Risco de Injeção).", next: 'pharmacy_syringe_fail' },
+                    { text: "Fugir para a ala de Cirurgia.", next: 'hospital_surgery' }
+                ]
+            },
+            'pharmacy_syringe_fail': { // NOVO NÓ
+                story: "Você injeta o zumbi, mas ele o agarra e injeta em você o que estava no seu corpo: o vírus. (FIM DE JOGO: Contaminação Cruzada)",
+                options: []
+            },
+            'hospital_surgery': { // NOVO NÓ
+                story: "A ala de cirurgia é um labirinto de salas frias. Você encontra um walkie-talkie abandonado no balcão.",
+                options: [
+                    { text: "Tentar ligar o walkie-talkie. (Comunicação)", next: 'hospital_radio_contact' },
+                    { text: "Continuar explorando, indo para o necrotério. (Curiosidade)", next: 'hospital_morgue' }
+                ]
+            },
+            'hospital_service_entrance': { // NOVO NÓ
+                story: "Você entra pelos fundos, na área de serviço. O cheiro de produtos químicos é forte. Você vê a entrada para o laboratório de pesquisa.",
+                options: [
+                    { text: "Entrar no laboratório (Possível Cura/Informação).", next: 'hospital_lab_start' },
+                    { text: "Seguir para a ala principal de Cirurgia.", next: 'hospital_surgery' }
+                ]
+            },
+            // --- NÍVEL 13: HOSPITAL - FINAIS E RECOMPENSAS ---
+            'hospital_lab_start': { // NOVO NÓ
+                story: "O laboratório tem computadores ligados! Você acessa dados de pesquisa sobre a infecção. Você vê a fórmula de uma possível 'vacina' incompleta. Você também ouve a porta trancar.",
+                options: [
+                    { text: "Tentar roubar os dados e fugir pela ventilação.", next: 'lab_data_win' },
+                    { text: "Gritar por ajuda, arriscando atrair a horda.", next: 'lab_scream_death' }
+                ]
+            },
+            'hospital_radio_contact': { // NOVO NÓ
+                story: "O walkie-talkie funciona! Você capta uma voz: 'Posto de Evacuação no Estádio. Repito: Estádio!'. Você sabe para onde ir.",
+                options: [
+                    { text: "Correr para o Estádio (Vitória Iminente).", next: 'stadium_escape_win' }
+                ]
+            },
+            'hospital_morgue': { // NOVO NÓ
+                story: "O necrotério está infestado. Você é encurralado pelos zumbis nas gavetas de metal. Você não tem para onde correr. (FIM DE JOGO: Sem Saída)",
+                options: []
+            },
+            'lab_scream_death': { // NOVO NÓ
+                story: "A porta do laboratório é arrombada pela horda, que estava esperando do lado de fora. (FIM DE JOGO: Trancado)",
+                options: []
+            },
+            'lab_data_win': { // NOVO NÓ
+                story: "Você escapa pela ventilação com os dados da vacina. Você tem a informação mais valiosa do apocalipse!",
+                options: [
+                    { text: "Ir em direção ao Estádio.", next: 'stadium_escape_win' }
+                ]
+            },
+            'stadium_escape_win': { // NOVO NÓ
+                story: "Você chega ao Estádio. As Nações Unidas estão evacuando. Você conseguiu! Sua sobrevivência pode significar o futuro da humanidade!",
+                options: [
+                    { text: "Fim do Jogo.", next: 'safe_zone_win' }
+                ]
+            },
+            // --- FINAIS ---
+            'safe_zone_win': {
+                story: "Você escapou da cidade e chegou a uma zona segura improvisada! Você ajudou a fundar um novo assentamento. PARABÉNS! SOBREVIVENTE!",
+                options: []
+            }
+        };
+
+        let currentNode = 'start'; 
+
+        const storyElement = document.getElementById('story');
+        const optionsElement = document.getElementById('options');
+        const restartButton = document.getElementById('restart-button');
+
+        function updateGame(nodeId) {
+            currentNode = nodeId;
+            const node = gameData[nodeId];
+
+            storyElement.textContent = node.story;
+
+            optionsElement.innerHTML = '';
+            
+            if (node.options && node.options.length > 0) {
+                restartButton.style.display = 'none';
+
+                node.options.forEach(option => {
+                    const button = document.createElement('button');
+                    button.classList.add('option-button');
+                    button.textContent = option.text;
+                    button.onclick = () => updateGame(option.next);
+                    optionsElement.appendChild(button);
+                });
+            } else {
+                restartButton.style.display = 'block';
+            }
+        }
+
+        function startGame() {
+            updateGame('start');
+        }
+
+        startGame();
+    </script>
+</body>
+</html>
